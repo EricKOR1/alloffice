@@ -2057,6 +2057,15 @@ describe('the skill as the model sees it', () => {
     expect(setup().skill.systemPrompt).not.toContain('GenOffice')
   })
 
+  it('carries the Korean writing rules: the job only, no guessed values, official notation', () => {
+    const prompt = setup().skill.systemPrompt
+    expect(prompt).toContain('Korean document writing (hangeul-gosu rules)')
+    expect(prompt).toContain('A form the user gives is the document')
+    expect(prompt).toContain('2026. 12. 6.(일)')
+    expect(prompt).toContain('1. → 가. → 1) → 가)')
+    expect(prompt).toContain('주민등록번호')
+  })
+
   it('asks for work it cannot see, reads attachments to the end and checks the amount asked', () => {
     // a lesson-plan request drew on the user's work in another Claude chat, which the
     // panel cannot see; the model wrote general lessons and stopped at 4 of 5
