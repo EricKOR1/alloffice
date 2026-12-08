@@ -162,7 +162,11 @@ The "Korean document writing" rules in the HWP AI panel's instructions
 (apps/hwp/src/renderer/ai/hwp-skill.ts, KOREAN_WRITING_RULES) are adapted,
 shortened and translated from hangeul-gosu, https://github.com/yoorrard/hangeul-gosu
 (rules/writing.md, rules/official-doc.md, rules/checklist.md and SKILL.md),
-read at commit c04884048e776785e9a146767b0908640e0ea742, under the MIT License:
+read at commit c04884048e776785e9a146767b0908640e0ea742, under the MIT License.
+The same commit's engine is vendored in vendor/hangeul-gosu and ships in the
+Windows installer as resources/hangeul-gosu (designed Hangul documents), with
+CPython and the engine's Python packages; their license texts are in
+resources/hangeul-gosu/NOTICES.txt. The license:
 
   MIT License
 
