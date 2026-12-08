@@ -144,7 +144,7 @@
 
 ## 디자인 문서 엔진 (결정 0100)
 
-- 한글 편집기의 `design_document`는 설치 파일에 함께 든 Python(`resources/hangeul-gosu/python/python.exe`)과 한글 고수 엔진을 실행한다. 전체 경로로, 고정된 인자(`-I build.py spec.json out.hwpx --check`)로, 셸 없이 띄운다. PATH에서 Python을 찾지 않는다.
+- 한글 편집기의 `design_document`는 설치 파일에 함께 든 Python(`resources/hangeul-gosu/python/python.exe`)과 한글 고수 엔진을 실행한다. 전체 경로로, 고정된 인자(`-I -X utf8 build.py spec.json out.hwpx --check`)로, 셸 없이 띄운다. PATH에서 Python을 찾지 않는다.
 - 작업 폴더는 설계서(`spec.json`)만 든 새 빈 임시 폴더이고, 끝나면 지운다. 설계서는 명령줄에 오르지 않는다. 환경은 `SYSTEMROOT`·`WINDIR`·`TEMP`·`TMP`와 UTF-8·사용자 패키지 끄기 값뿐이다.
 - 설계서는 파일을 가리킬 수 없다. 파일을 가리키는 키(`images`, `$data`, `path`, `src` 등)와 절대 경로, `..`, 문서·그림·글꼴 확장자를 가진 글이 있으면 엔진을 띄우지 않고 거부한다. 엔진이 읽은 파일이 문서에 들어가고 AI가 그 문서를 다시 읽으면 제공자에게 전송되기 때문이다.
 - 엔진은 바깥으로 요청을 보내지 않는다. 120초가 지나거나 앱이 꺼지면 끝낸다. 만든 문서는 ZIP 머리를 확인하고 50MB까지만 받는다.

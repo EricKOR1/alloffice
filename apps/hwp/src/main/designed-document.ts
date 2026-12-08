@@ -134,7 +134,7 @@ export type DesignBuild =
 
 /**
  * Run the engine on a checked design: write it as spec.json into a new empty temporary folder,
- * run `python -I build.py spec.json out.hwpx --check` there, read out.hwpx, remove the folder.
+ * run `python -I -X utf8 build.py spec.json out.hwpx --check` there, read out.hwpx, remove the folder.
  */
 export async function buildDesign(engine: DesignEngine, json: string): Promise<DesignBuild> {
   const folder = await mkdtemp(join(tmpdir(), 'alloffice-design-'))
@@ -144,7 +144,9 @@ export async function buildDesign(engine: DesignEngine, json: string): Promise<D
     const result = await new Promise<{ code: number | null; out: string; err: string }>((done) => {
       const child = execFile(
         engine.python,
-        ['-I', build, 'spec.json', 'out.hwpx', '--check'],
+        // -X utf8: -I ignores PYTHONUTF8, and on Windows the engine would then read its own
+        // checks' Korean output in the ANSI code page and fail
+        ['-I', '-X', 'utf8', build, 'spec.json', 'out.hwpx', '--check'],
         {
           cwd: folder,
           timeout: BUILD_TIMEOUT_MS,

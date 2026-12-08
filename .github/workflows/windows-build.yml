@@ -184,7 +184,7 @@ jobs:
           JSON
           cd "$work"
           PYTHONIOENCODING=utf-8 PYTHONUTF8=1 PYTHONNOUSERSITE=1 \
-            "$runtime/python/python.exe" -I "$runtime/engine/tools/build.py" spec.json out.hwpx --check | tee report.txt
+            "$runtime/python/python.exe" -I -X utf8 "$runtime/engine/tools/build.py" spec.json out.hwpx --check | tee report.txt
           test -s out.hwpx
           grep -q "고칠 것 0" report.txt || { echo "the engine check found something to fix"; exit 1; }
 
