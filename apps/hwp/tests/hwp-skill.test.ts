@@ -68,6 +68,7 @@ function setup(
   attachmentPath?: (name: string) => string | null,
   attachmentNames?: () => string[],
   pictureAnalysisAvailable?: () => boolean,
+  designAvailable?: () => boolean,
 ) {
   const bridge: AgentBridge = {
     foreignChanges: vi.fn(async () => 0),
@@ -257,6 +258,7 @@ function setup(
     ...(attachmentPath ? { attachmentPath } : {}),
     ...(attachmentNames ? { attachmentNames } : {}),
     ...(pictureAnalysisAvailable ? { pictureAnalysisAvailable } : {}),
+    ...(designAvailable ? { designAvailable } : {}),
   })
   const call = (name: string, input: Record<string, unknown> = {}) =>
     skill.executeTool({ id: '1', name, input } satisfies AgentToolCall)
@@ -2261,5 +2263,56 @@ describe('pictures', () => {
 
     const on = setup({}, undefined, undefined, undefined, undefined, () => true).skill
     expect(on.tools.map((tool) => tool.name)).toContain('analyze_picture')
+  })
+})
+
+describe('designed documents', () => {
+  const designed = () =>
+    setup({}, undefined, undefined, undefined, undefined, undefined, () => true)
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('offers the design tools and their note only when the engine is there', () => {
+    const names = (skill: { tools: { name: string }[] }) => skill.tools.map((tool) => tool.name)
+    expect(names(setup().skill)).not.toContain('design_document')
+    expect(setup().skill.systemPrompt).not.toContain('design_document')
+    const { skill } = designed()
+    expect(names(skill)).toEqual(expect.arrayContaining(['read_design_guide', 'design_document']))
+    expect(skill.systemPrompt).toContain('## New designed documents')
+  })
+
+  it('reads the guide and makes the document from the design object', async () => {
+    const designDocument = vi.fn(async () => ({
+      ok: true as const,
+      path: '/docs/계획서.hwpx',
+      name: '계획서.hwpx',
+      report: '고칠 것 0',
+    }))
+    const designGuide = vi.fn(async () => ({ ok: true as const, text: '# spec' }))
+    vi.stubGlobal('window', { hwpApi: { designDocument, designGuide } })
+    const { call } = designed()
+    expect((await call('read_design_guide')).output).toBe('# spec')
+    const design = { preset: 'formal', blocks: [['para', '본문']] }
+    const made = await call('design_document', { design })
+    expect(made.isError).toBeFalsy()
+    expect(designDocument).toHaveBeenCalledWith(JSON.stringify(design))
+    expect(made.output).toContain('계획서.hwpx')
+    expect(made.output).toContain('고칠 것 0')
+    expect((await call('design_document', { design: 'text' })).isError).toBe(true)
+  })
+
+  it('passes the refusal and the engine report back to the model', async () => {
+    const designDocument = vi.fn(async () => ({
+      ok: false as const,
+      error: 'the design names a file',
+      report: 'line 3',
+    }))
+    vi.stubGlobal('window', { hwpApi: { designDocument } })
+    const made = await designed().call('design_document', { design: { blocks: [1] } })
+    expect(made.isError).toBe(true)
+    expect(made.output).toContain('the design names a file')
+    expect(made.output).toContain('line 3')
   })
 })

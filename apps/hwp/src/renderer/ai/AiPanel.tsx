@@ -538,6 +538,20 @@ export function AiPanel({
   const imageGenAvailableRef = useRef(false)
   /** whether a connected AI can look at a picture; null until the main process answers */
   const imageAnalysisAvailableRef = useRef<boolean | null>(null)
+  /** whether this install carries the designed-document engine (hangeul-gosu) */
+  const designAvailableRef = useRef(false)
+  useEffect(() => {
+    let alive = true
+    Promise.resolve()
+      .then(() => window.hwpApi.designAvailable())
+      .then((available) => {
+        if (alive) designAvailableRef.current = available === true
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
   useEffect(() => {
     let alive = true
     const refresh = () => {
@@ -706,6 +720,7 @@ export function AiPanel({
       confirmMemoRemoval: (refusal) => memoGateRef.current!.ask(refusal),
       imageGenAvailable: () => imageGenAvailableRef.current,
       pictureAnalysisAvailable: () => imageAnalysisAvailableRef.current !== false,
+      designAvailable: () => designAvailableRef.current,
       // the model names an attachment; only files the panel shows can be found
       attachmentPath: (name) =>
         availableAttachmentsRef.current().find((attachment) => attachment.name === name)?.path ??

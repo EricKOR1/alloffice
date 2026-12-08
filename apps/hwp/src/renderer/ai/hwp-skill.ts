@@ -103,6 +103,11 @@ export interface HwpSkillDeps {
   attachmentPath?: (name: string) => string | null
   /** exact names of the image files in this chat, for the prompt */
   attachmentNames?: () => string[]
+  /**
+   * True when this install can make designed documents (the bundled hangeul-gosu engine):
+   * read_design_guide and design_document are offered only then.
+   */
+  designAvailable?: () => boolean
 }
 
 export interface HwpSkill {
@@ -122,6 +127,18 @@ export interface HwpSkill {
 /** Hidden from the tool list while no image provider is reachable (see `createHwpSkill`). */
 export const IMAGE_GEN_OFF_NOTE =
   '\n\nNote: generate_image is currently unavailable (no image provider: no Codex subscription connected and no image API key in Settings). Do not call or promise it; use image_search for imagery.'
+
+/** Added to the instructions when this install can make designed documents. */
+export const DESIGN_NOTE = [
+  '',
+  '',
+  '## New designed documents (design_document)',
+  '- When the user asks for a new document of their own (a plan, a report, a notice, a newsletter, an event guide, a proposal) and gives no form or example to fill or follow, you can make it as a designed Hangul document: a cover, a colour theme, chapter headings, tables, diagrams, number lines and graphs, all real Hangul tables and shapes the user can edit.',
+  '- First call read_design_guide once in the conversation: it gives the JSON design format and every part with its arguments. Then write the whole design and call design_document with it. Pick the preset by kind (formal: plans and official papers; refined: reports; casual: notices, newsletters, event guides; plain: meeting papers with no decoration) and follow the Korean writing rules above.',
+  '- The design cannot use files: no images folder, no $data, no picture paths. Leave pictures as scene or spot placeholders, and write table values into the design. A value you do not have is written as [[○○]] (red in the document); never make up numbers.',
+  "- The document is saved in the user's default save folder and opens in a new tab; the open document is not changed. Tell the user its name, the page estimate and any check the tool reports, and that they can refine it in that tab.",
+  '- When the user gave a form or wants the open document filled or edited, do that instead: design_document makes a new document.',
+].join('\n')
 
 /** Told to the model when the panel knows that no connection can look at a picture. */
 export const PICTURE_ANALYSIS_OFF_NOTE =
@@ -511,6 +528,27 @@ const TOOLS: AgentToolDef[] = [
         times: { type: 'integer', minimum: 1, maximum: 9, description: 'how many copies to add' },
       },
       required: ['from', 'times'],
+    },
+  },
+  {
+    name: 'read_design_guide',
+    description:
+      'Read the guide to designed documents: the JSON design format design_document takes and every part (cover, chapter, table, outline, diagrams, charts) with its arguments. Read it once before the first design_document call of a conversation.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'design_document',
+    description:
+      'Make a new designed Hangul document (cover, colour theme, tables, diagrams) from a JSON design in the format read_design_guide gives, save it in the default save folder and open it in a new tab. The open document is not changed. The design names no files.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        design: {
+          type: 'object',
+          description: 'the whole design: preset, theme, running_head and the blocks list',
+        },
+      },
+      required: ['design'],
     },
   },
   {
@@ -1429,6 +1467,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
   const imageGenOn = (): boolean => deps.imageGenAvailable?.() !== false
   /** unknown offers it: only a known "no picture reader" hides the tool and says so */
   const pictureAnalysisOn = (): boolean => deps.pictureAnalysisAvailable?.() !== false
+  const designOn = (): boolean => deps.designAvailable?.() === true
   let context = ''
   /** the runs the user selected, as they stand now (a replacement moves them on) */
   let selection: AgentSegment[] | null = null
@@ -1908,6 +1947,26 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           output: `Copied a part of ${result.paragraphs} paragraph(s) ${result.copies} time(s); ${result.added} paragraph(s) were added after it. Read the document and list the tables again before filling the copies.`,
           mutated: true,
           summary: label('aiToolInsert', { count: result.added }),
+        }
+      }
+      case 'read_design_guide': {
+        const guide = await window.hwpApi.designGuide()
+        if (!guide.ok) return bad(call, guide.error)
+        return { output: guide.text, mutated: false, summary: label('aiToolRead') }
+      }
+      case 'design_document': {
+        const design = call.input.design
+        if (!design || typeof design !== 'object' || Array.isArray(design)) {
+          return bad(call, 'design must be a JSON object with a blocks list')
+        }
+        const made = await window.hwpApi.designDocument(JSON.stringify(design))
+        if (!made.ok) {
+          return bad(call, made.report ? `${made.error}\n${made.report}` : made.error)
+        }
+        return {
+          output: `Made ${made.name} in the default save folder and opened it in a new tab. Engine report:\n${made.report}`,
+          mutated: false,
+          summary: label('aiToolInsert', { count: 1 }),
         }
       }
       case 'insert_table': {
@@ -3097,6 +3156,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         let base = SYSTEM_PROMPT + attached
         if (!imageGenOn()) base += IMAGE_GEN_OFF_NOTE
         if (!pictureAnalysisOn()) base += PICTURE_ANALYSIS_OFF_NOTE
+        if (designOn()) base += DESIGN_NOTE
         return base
       },
       get tools(): AgentToolDef[] {
@@ -3104,6 +3164,11 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (!imageGenOn()) offered = offered.filter((tool) => tool.name !== 'generate_image')
         if (!pictureAnalysisOn())
           offered = offered.filter((tool) => tool.name !== 'analyze_picture')
+        if (!designOn()) {
+          offered = offered.filter(
+            (tool) => tool.name !== 'read_design_guide' && tool.name !== 'design_document',
+          )
+        }
         return offered
       },
       buildContext: () => [context, selectionContext()].filter(Boolean).join('\n\n'),
