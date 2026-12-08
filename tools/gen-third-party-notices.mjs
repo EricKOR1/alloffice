@@ -608,6 +608,17 @@ if (wasmCrates === null) {
   out += crateSection(wasmCrates)
 }
 
+out += hr('Designed Hangul documents (Windows installer)')
+out += `
+The Windows installer carries resources/hangeul-gosu (tools/build-design-runtime.mjs):
+CPython (Python Software Foundation License), the hangeul-gosu engine
+(https://github.com/yoorrard/hangeul-gosu, MIT License) with Lucide icons (ISC License),
+and the Python packages lxml (BSD-3-Clause), numpy (BSD-3-Clause and bundled terms),
+Pillow (MIT-CMU), pypdf (BSD-3-Clause), python-hwpx (Apache-2.0), qrcode (BSD),
+resvg-py (MIT), olefile (BSD), xlrd (BSD) and colorama (BSD-3-Clause). Their license
+texts, as each ships them, are reproduced in resources/hangeul-gosu/NOTICES.txt.
+`
+
 const GOTHIC_KR_COPYRIGHT = [
   'Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),',
   'with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver ',

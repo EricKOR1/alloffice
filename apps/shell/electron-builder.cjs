@@ -724,6 +724,12 @@ const config = {
         from: 'build/epub.ico',
         to: 'epub.ico',
       },
+      // designed Hangul documents: a Python and the hangeul-gosu engine
+      // (tools/build-design-runtime.mjs; apps/hwp/src/main/designed-document.ts)
+      {
+        from: 'build/design-runtime',
+        to: 'hangeul-gosu',
+      },
     ],
   },
   // Unlike win (which cross-compiles the sidecar to an explicit target
@@ -857,6 +863,14 @@ const config = {
     if (context.electronPlatformName === 'darwin' && includeMacX64) {
       assertUniversalSidecar()
       assertUniversalVisionOcr()
+    }
+    if (
+      context.electronPlatformName === 'win32' &&
+      !existsSync(join(__dirname, 'build/design-runtime/python/python.exe'))
+    ) {
+      throw new Error(
+        'win extraResources source missing: build/design-runtime (node tools/build-design-runtime.mjs first)',
+      )
     }
     if (context.electronPlatformName === 'win32' && !existsSync(join(__dirname, WIN_SIDECAR))) {
       throw new Error(

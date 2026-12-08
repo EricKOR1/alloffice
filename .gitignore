@@ -14,6 +14,8 @@ electron-builder.env
 /scripts/drivers/driver.*.mjs
 /probe*.mjs
 /apps/shell/build/THIRD-PARTY-NOTICES.txt
+# Python and the hangeul-gosu engine for the Windows installer (tools/build-design-runtime.mjs)
+/apps/shell/build/design-runtime/
 /apps/shell/src/main/quick-look/win-quicklook.exe
 /example/
 /.task/

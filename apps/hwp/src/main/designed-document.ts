@@ -183,7 +183,14 @@ export async function buildDesign(engine: DesignEngine, json: string): Promise<D
 
 /** The engine's environment: the few variables Windows needs to start a process, and UTF-8. */
 function designEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+  // -I does not reach the checks the engine starts with sys.executable: these keep them off user
+  // site packages and stop them writing bytecode into the install folder
+  const env: NodeJS.ProcessEnv = {
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONUTF8: '1',
+    PYTHONNOUSERSITE: '1',
+    PYTHONDONTWRITEBYTECODE: '1',
+  }
   for (const key of ['SYSTEMROOT', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP']) {
     if (process.env[key]) env[key] = process.env[key]
   }

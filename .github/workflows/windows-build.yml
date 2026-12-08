@@ -133,7 +133,10 @@ jobs:
             "$dir/resources/native/xlsx-sidecar.exe" \
             "$dir/resources/ocr/win-ocr.exe" \
             "$dir/resources/cli/genoffice.cjs" \
-            "$dir/resources/cli/alloffice.cmd"; do
+            "$dir/resources/cli/alloffice.cmd" \
+            "$dir/resources/hangeul-gosu/python/python.exe" \
+            "$dir/resources/hangeul-gosu/engine/tools/build.py" \
+            "$dir/resources/hangeul-gosu/NOTICES.txt"; do
             test -f "$bin" || { echo "missing: $bin"; exit 1; }
           done
           version=$(node -p "require('./apps/shell/package.json').version")
@@ -162,6 +165,28 @@ jobs:
             "$exe" --headless-export "$work/$input" --to pdf --out "$work/$input.pdf" --json
             test -s "$work/$input.pdf"
           done
+
+      # The bundled Python and hangeul-gosu engine make a designed Hangul document the way the
+      # app runs them (apps/hwp/src/main/designed-document.ts): isolated, in a folder holding
+      # only the design, and the engine's own check finds nothing to fix
+      - name: Smoke test designed documents
+        run: |
+          set -euo pipefail
+          runtime="$PWD/apps/shell/release/win-unpacked/resources/hangeul-gosu"
+          work="$RUNNER_TEMP/design"
+          mkdir -p "$work"
+          cat > "$work/spec.json" <<'JSON'
+          {"preset": "formal", "theme": "navy-amber", "running_head": "운영 계획서",
+           "blocks": [["cover", {"title": "탐구 수업 운영 계획서", "org": "○○중학교", "date": "2026. 12."}],
+                      ["page", 1], ["chapter", "Ⅰ", "운영의 개요"], ["para", "본문입니다."],
+                      {"type": "table", "cols": [40, 100, 40], "header": ["차시", "내용", "도구"],
+                       "rows": [["1", "확산과 증발", "HTML 자료"]]}]}
+          JSON
+          cd "$work"
+          PYTHONIOENCODING=utf-8 PYTHONUTF8=1 PYTHONNOUSERSITE=1 \
+            "$runtime/python/python.exe" -I "$runtime/engine/tools/build.py" spec.json out.hwpx --check | tee report.txt
+          test -s out.hwpx
+          grep -q "고칠 것 0" report.txt || { echo "the engine check found something to fix"; exit 1; }
 
       - name: List the release files
         run: ls -la apps/shell/release
