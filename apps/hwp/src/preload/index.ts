@@ -233,6 +233,9 @@ const api: HwpApi = {
   imageSearch: (query, maxResults) =>
     ipcRenderer.invoke(AI_CHANNELS.imageSearch, query, maxResults),
   generateImage: (op) => ipcRenderer.invoke(HWP_CHANNELS.aiGenerateImage, op),
+  designAvailable: () => ipcRenderer.invoke(HWP_CHANNELS.designAvailable),
+  designGuide: () => ipcRenderer.invoke(HWP_CHANNELS.designGuide),
+  designDocument: (design) => ipcRenderer.invoke(HWP_CHANNELS.designDocument, design),
   fetchImage: (url) => ipcRenderer.invoke(HWP_CHANNELS.fetchImage, url),
   aiToolCapabilities: () => ipcRenderer.invoke(AI_CHANNELS.toolCapabilities),
   onAiStream: (handler) => {

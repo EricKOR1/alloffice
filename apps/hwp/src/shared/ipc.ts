@@ -51,6 +51,9 @@ export const HWP_CHANNELS = {
   filesReadImage: 'hwp:files-read-image',
   /** invoke({prompt, aspectRatio}) �� `{url?, error?, errorCode?}`: one AI picture */
   aiGenerateImage: 'hwp:ai-generate-image',
+  designAvailable: 'hwp:design-available',
+  designGuide: 'hwp:design-guide',
+  designDocument: 'hwp:design-document',
   /** invoke(url) �� `{base64, mime} | null`: a web image or a generated-store file */
   fetchImage: 'hwp:fetch-image',
   /** invoke({ mediaUrls, requirements }) �� MediaAnalysisResult: let the model look at a picture */
@@ -421,6 +424,20 @@ export interface HwpApi {
     error?: string
     errorCode?: string
   }>
+  /** Whether this install can make designed documents (the bundled hangeul-gosu engine). */
+  designAvailable(): Promise<boolean>
+  /** The design format and parts the engine takes (its docs/spec.md and docs/parts.md). */
+  designGuide(): Promise<{ ok: true; text: string } | { ok: false; error: string }>
+  /**
+   * Make a designed Hangul document from a JSON design, save it in the default save folder and
+   * open it in a new tab. `report` is the engine's page estimate and checks.
+   */
+  designDocument(
+    design: string,
+  ): Promise<
+    | { ok: true; path: string; name: string; report: string }
+    | { ok: false; error: string; report?: string }
+  >
   /** Download an image URL (or a generated-store file) in the main process */
   fetchImage(url: string): Promise<{ base64: string; mime: string } | null>
   /** which search/media tools can run right now — gates generate_image */

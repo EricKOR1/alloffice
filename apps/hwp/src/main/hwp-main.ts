@@ -22,6 +22,15 @@ import { hwpToText } from '@genoffice/file-parse'
 import { getUiLang } from '@genoffice/i18n'
 import { registerHwpAttachmentIpc } from './attachments-ipc'
 import { registerHwpImageIpc } from './ai-image'
+import {
+  buildDesign,
+  checkDesign,
+  designFileBase,
+  findDesignEngine,
+  readDesignGuide,
+  stopDesignBuilds,
+  uniqueDesignPath,
+} from './designed-document'
 import { atomicWriteFile } from './atomic-write'
 import { readHwpDefaultFormat } from './default-format'
 import { badJob, printJobToPdf, printJobToPrinter } from './print-document'
@@ -473,6 +482,57 @@ function commitOptionsOf(raw: unknown): {
 
 let ipcRegistered = false
 
+/** The engine of this install, looked up once. */
+let designEngine: ReturnType<typeof findDesignEngine> | undefined
+function designEngineOf(): ReturnType<typeof findDesignEngine> {
+  if (designEngine === undefined) {
+    designEngine = findDesignEngine({
+      packaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      appPath: app.getAppPath(),
+      platform: process.platform,
+      env: process.env,
+    })
+  }
+  return designEngine
+}
+
+/** Designed documents (vendor/hangeul-gosu): the engine runs in the main process only. */
+function registerDesignIpc(): void {
+  ipcMain.handle(HWP_CHANNELS.designAvailable, () => designEngineOf() !== null)
+  ipcMain.handle(HWP_CHANNELS.designGuide, async () => {
+    const engine = designEngineOf()
+    if (!engine) return { ok: false, error: 'designed documents are not available in this install' }
+    try {
+      return { ok: true, text: await readDesignGuide(engine) }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  ipcMain.handle(HWP_CHANNELS.designDocument, async (_e, design: unknown) => {
+    const engine = designEngineOf()
+    if (!engine) return { ok: false, error: 'designed documents are not available in this install' }
+    const checked = checkDesign(design)
+    if (!checked.ok) return checked
+    try {
+      const built = await buildDesign(engine, checked.json)
+      if (!built.ok) return built
+      const name = `${designFileBase(checked.title || '새 문서')}.hwpx`
+      const path = uniqueDesignPath(configuredDefaultSaveDir(app), name)
+      await atomicWriteFile(path, Buffer.from(built.bytes))
+      try {
+        if (!runtime.openGeneratedPath?.(path)) shell.showItemInFolder(path)
+      } catch {
+        // the file is saved; a tab that could not open does not undo that
+      }
+      return { ok: true, path, name: basename(path), report: built.report }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  app.on('before-quit', stopDesignBuilds)
+}
+
 function registerHwpIpc(): void {
   // every view calls this; the channels are registered once, by the first
   if (ipcRegistered) return
@@ -493,6 +553,7 @@ function registerHwpIpc(): void {
     if (open === true) memoModalByWc.add(e.sender.id)
     else memoModalByWc.delete(e.sender.id)
   })
+  registerDesignIpc()
   ipcMain.handle(HWP_CHANNELS.memoModalState, () => memoModalByWc.size > 0)
 
   ipcMain.handle(HWP_CHANNELS.consumePending, (e) => {
